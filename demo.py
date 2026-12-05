@@ -7,7 +7,7 @@ for name in ["Ali", "Sara", "Omar"]:
 
 r.add_expense("Ali", 9000, note="groceries")             # 90.00 split 3 ways
 r.add_expense("Sara", 4500, participants=["Ali", "Omar"], note="internet")
-r.add_expense("Omar", 6000, note="electricity")
+r.add_expense("zara", 6000, note="electricity")
 
 print("Balances (+ is owed money, - owes money):")
 for name, bal in r.balances.items():
