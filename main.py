@@ -2,6 +2,8 @@
 
 This file only handles input and output. All the logic lives in engine.py.
 """
+from datetime import date
+from chores import ChoreManager
 from engine import RoomSplit, fmt
 
 
@@ -135,6 +137,79 @@ def coming_soon(name):
         print(f"{name} is not built yet.")
     return handler
 
+def read_date(prompt):
+    """Read a YYYY-MM-DD date from the user. Raises ValueError if invalid."""
+    try:
+        return date.fromisoformat(input(prompt).strip())
+    except ValueError:
+        raise ValueError("Enter a date like 2026-12-06") from None
+
+
+def read_int(prompt, what):
+    """Read a whole number from the user. Raises ValueError if invalid."""
+    text = input(prompt).strip()
+    if not text.isdecimal():
+        raise ValueError(f"{what} must be a whole number")
+    return int(text)
+
+
+def chores_menu(r):
+    """Chores sub-menu: add, show, complete, overdue, completed counts.
+
+    Errors from ChoreManager (ValueError, KeyError, IndexError) are left to
+    the main loop to catch and print.
+    """
+    print("\n--- Chores ---")
+    print("  1. Add chore")
+    print("  2. Show chores")
+    print("  3. Complete chore")
+    print("  4. Show overdue chores")
+    print("  5. Show completed counts")
+    choice = input("Choose 1-5: ").strip()
+
+    if choice == "1":
+        need_roommates(r)
+        name = input("Chore name: ").strip()
+        typed = input("Roommates in rotation order, separated by commas (blank = everyone): ")
+        people = [resolve_name(r, t) for t in typed.split(",") if t.strip()]
+        if not people:
+            people = list(r.balances)
+        due = read_date("First due date (YYYY-MM-DD): ")
+        repeat = read_int("Repeat every how many days? ", "Repeat days")
+        chore_id = r.chores.add_chore(name, people, due, repeat)
+        print(f"Added chore #{chore_id}: {name}.")
+    elif choice == "2":
+        rows = r.chores.list_chores()
+        if not rows:
+            print("No chores yet.")
+            return
+        print("\nChores:")
+        for chore_id, name, assignee, due in rows:
+            print(f"  #{chore_id} {name:<12} {assignee:<12} due {due.isoformat()}")
+    elif choice == "3":
+        chore_id = read_int("Chore number: ", "Chore number")
+        today = read_date("Today's date (YYYY-MM-DD): ")
+        person, nxt, new_due = r.chores.complete_chore(chore_id, today)
+        print(f"{person} did it. Next: {nxt}, due {new_due.isoformat()}.")
+    elif choice == "4":
+        today = read_date("Today's date (YYYY-MM-DD): ")
+        rows = r.chores.get_overdue(today)
+        if not rows:
+            print("No overdue chores.")
+            return
+        print("\nOverdue chores:")
+        for chore_id, name, assignee, due in rows:
+            print(f"  #{chore_id} {name:<12} {assignee:<12} was due {due.isoformat()}")
+    elif choice == "5":
+        counts = r.chores.completed_counts()
+        if not counts:
+            print("No chores completed yet.")
+            return
+        print("\nChores completed:")
+        for name, count in counts.items():
+            print(f"  {name:<12} {count}")
+    else:
+        raise ValueError("Please choose 1 to 5")
 
 MENU = [
     ("Add a roommate", add_roommate),
@@ -145,7 +220,7 @@ MENU = [
     ("Settle up", settle_up),
     ("Undo last action", undo),
     ("View history", show_history),
-    ("Chores (coming soon)", coming_soon("Chores")),
+    ("Chores", chores_menu),
     ("Debt graph (coming soon)", coming_soon("The debt graph")),
 ]
 
@@ -159,6 +234,7 @@ def show_menu():
 
 def main():
     r = RoomSplit()
+    r.chores = ChoreManager()  # attach a ChoreManager to the RoomSplit instance
     while True:
         show_menu()
         choice = input("Choose an option: ").strip()
