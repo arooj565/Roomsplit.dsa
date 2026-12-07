@@ -6,6 +6,7 @@ from datetime import date
 from chores import ChoreManager
 from engine import RoomSplit, fmt
 from sorting import merge_sort
+from demo_data import load_demo
 
 
 def parse_amount(text, allow_zero=False):
@@ -221,6 +222,12 @@ def chores_menu(r):
     else:
         raise ValueError("Please choose 1 to 5")
 
+def load_demo_data(r):
+    """Fill an empty household with sample roommates, expenses and chores."""
+    load_demo(r, getattr(r, "chores", None))
+    print(f"Demo data loaded: {len(r.balances)} roommates and sample expenses. Try 'Show balances' next.")
+
+
 MENU = [
     ("Add a roommate", add_roommate),
     ("Remove a roommate", remove_roommate),
@@ -232,6 +239,7 @@ MENU = [
     ("View history", show_history),
     ("Chores", chores_menu),
     ("Debt graph (coming soon)", coming_soon("The debt graph")),
+    ("Load demo data", load_demo_data),
 ]
 
 
