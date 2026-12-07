@@ -138,7 +138,7 @@ def show_history(r):
     print("\nHistory (newest first):")
     # NOTE: when history becomes a doubly linked list (Module 6),
     # switch this to iter_backward().
-    for line in reversed(r.history):
+        for line in r.history.iter_backward():
         print(f"  - {line}")
 
 

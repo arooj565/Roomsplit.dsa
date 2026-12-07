@@ -5,13 +5,13 @@ All money is stored as integer cents to avoid floating-point errors.
 Balance convention: positive = is owed money, negative = owes money.
 """
 from ds import Stack, MaxHeap
-
+from linked_list import DoublyLinkedList
 
 class RoomSplit:
     def __init__(self):
         self.balances = {}          # hash map: name -> net balance (cents)
         self.undo_stack = Stack()   # stack of actions for undo
-        self.history = []           # log of what happened (later: doubly linked list)
+        self.history = DoublyLinkedList()   # log of what happened
 
     # ---------- roommates ----------
     def add_roommate(self, name):
