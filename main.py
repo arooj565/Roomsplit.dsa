@@ -5,6 +5,7 @@ This file only handles input and output. All the logic lives in engine.py.
 from datetime import date
 from chores import ChoreManager
 from engine import RoomSplit, fmt
+from sorting import merge_sort
 
 
 def parse_amount(text, allow_zero=False):
@@ -88,8 +89,17 @@ def show_balances(r):
     if not r.balances:
         print("No roommates yet.")
         return
+    print("Sort by:  1) name A-Z   2) amount, biggest first   (Enter = order added)")
+    choice = input("Choose: ").strip()
+    rows = list(r.balances.items())
+    if choice == "1":
+        rows = merge_sort(rows, key=lambda p: p[0].lower())
+    elif choice == "2":
+        rows = merge_sort(rows, key=lambda p: p[1], reverse=True)
+    elif choice != "":
+        raise ValueError("Please choose 1, 2 or press Enter")
     print("\nBalances (+ is owed money, - owes money):")
-    for name, bal in r.balances.items():
+    for name, bal in rows:
         sign = "+" if bal >= 0 else "-"
         print(f"  {name:<12} {sign}{fmt(abs(bal))}")
 
