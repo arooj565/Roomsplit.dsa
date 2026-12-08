@@ -11,6 +11,7 @@ class RoomSplit:
     def __init__(self):
         self.balances = {}          # hash map: name -> net balance (cents)
         self.undo_stack = Stack()   # stack of actions for undo
+        self.expenses = []          # (payer, shares) for each expense, used by the debt graph
         self.history = DoublyLinkedList()   # log of what happened
 
     # ---------- roommates ----------
@@ -60,7 +61,8 @@ class RoomSplit:
         for p, s in shares.items():
             deltas[p] = deltas.get(p, 0) - s
         self._apply(deltas)
-        self.undo_stack.push(("deltas", deltas))
+        self.expenses.append((payer, dict(shares)))
+        self.undo_stack.push(("expense", deltas))
         self.history.append(f"{payer} paid {fmt(amount)} {note}".strip())
 
     def settle(self, payer, receiver, amount):
@@ -102,8 +104,10 @@ class RoomSplit:
         if self.undo_stack.is_empty():
             raise IndexError("nothing to undo")
         kind, data = self.undo_stack.pop()
-        if kind == "deltas":
+        if kind in ("deltas", "expense"):
             self._apply({p: -d for p, d in data.items()})
+            if kind == "expense":
+                self.expenses.pop()
         elif kind == "add_roommate":
             del self.balances[data]
         elif kind == "remove_roommate":

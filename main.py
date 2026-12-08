@@ -6,6 +6,7 @@ from datetime import date
 from chores import ChoreManager
 from engine import RoomSplit, fmt
 from sorting import merge_sort
+from graph import build_raw_graph, build_simplified_graph
 
 
 def parse_amount(text, allow_zero=False):
@@ -138,7 +139,7 @@ def show_history(r):
     print("\nHistory (newest first):")
     # NOTE: when history becomes a doubly linked list (Module 6),
     # switch this to iter_backward().
-        for line in r.history.iter_backward():
+    for line in r.history.iter_backward():
         print(f"  - {line}")
 
 
@@ -221,6 +222,48 @@ def chores_menu(r):
     else:
         raise ValueError("Please choose 1 to 5")
 
+def show_graph(r):
+    """Print the debts before simplifying, then after, with both edge counts.
+
+    Builds both graphs from r.expenses and r.simplify(). O(V + E).
+    """
+    raw = build_raw_graph(r.expenses)
+    simple = build_simplified_graph(r.simplify())
+    print("\nDebts before simplifying:")
+    print(raw.display() or "  (none)")
+    print("\nDebts after simplifying:")
+    print(simple.display() or "  (none)")
+    print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
+
+
+def show_graph(r):
+    """Print the debts before simplifying, then after, with both edge counts.
+
+    Builds both graphs from r.expenses and r.simplify(). O(V + E).
+    """
+    raw = build_raw_graph(r.expenses)
+    simple = build_simplified_graph(r.simplify())
+    print("\nDebts before simplifying:")
+    print(raw.display() or "  (none)")
+    print("\nDebts after simplifying:")
+    print(simple.display() or "  (none)")
+    print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
+
+
+def show_graph(r):
+    """Print the debts before simplifying, then after, with both edge counts.
+
+    Builds both graphs from r.expenses and r.simplify(). O(V + E).
+    """
+    raw = build_raw_graph(r.expenses)
+    simple = build_simplified_graph(r.simplify())
+    print("\nDebts before simplifying:")
+    print(raw.display() or "  (none)")
+    print("\nDebts after simplifying:")
+    print(simple.display() or "  (none)")
+    print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
+
+
 MENU = [
     ("Add a roommate", add_roommate),
     ("Remove a roommate", remove_roommate),
@@ -231,7 +274,7 @@ MENU = [
     ("Undo last action", undo),
     ("View history", show_history),
     ("Chores", chores_menu),
-    ("Debt graph (coming soon)", coming_soon("The debt graph")),
+    ("Debt graph", show_graph),
 ]
 
 
