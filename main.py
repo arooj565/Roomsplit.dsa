@@ -7,6 +7,7 @@ from chores import ChoreManager
 from engine import RoomSplit, fmt
 from sorting import merge_sort
 from graph import build_raw_graph, build_simplified_graph
+from demo_data import load_demo
 
 
 def parse_amount(text, allow_zero=False):
@@ -235,33 +236,11 @@ def show_graph(r):
     print(simple.display() or "  (none)")
     print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
 
-
-def show_graph(r):
-    """Print the debts before simplifying, then after, with both edge counts.
-
-    Builds both graphs from r.expenses and r.simplify(). O(V + E).
-    """
-    raw = build_raw_graph(r.expenses)
-    simple = build_simplified_graph(r.simplify())
-    print("\nDebts before simplifying:")
-    print(raw.display() or "  (none)")
-    print("\nDebts after simplifying:")
-    print(simple.display() or "  (none)")
-    print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
-
-
-def show_graph(r):
-    """Print the debts before simplifying, then after, with both edge counts.
-
-    Builds both graphs from r.expenses and r.simplify(). O(V + E).
-    """
-    raw = build_raw_graph(r.expenses)
-    simple = build_simplified_graph(r.simplify())
-    print("\nDebts before simplifying:")
-    print(raw.display() or "  (none)")
-    print("\nDebts after simplifying:")
-    print(simple.display() or "  (none)")
-    print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
+    
+def load_demo_data(r):
+    """Fill an empty household with sample roommates, expenses and chores."""
+    load_demo(r, getattr(r, "chores", None))
+    print(f"Demo data loaded: {len(r.balances)} roommates and sample expenses. Try 'Show balances' next.")
 
 
 MENU = [
@@ -275,6 +254,7 @@ MENU = [
     ("View history", show_history),
     ("Chores", chores_menu),
     ("Debt graph", show_graph),
+    ("Load demo data", load_demo_data),
 ]
 
 
