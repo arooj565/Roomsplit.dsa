@@ -89,9 +89,9 @@ class TestDoublyLinkedList(unittest.TestCase):
             "Added roommate A",
             "Added roommate B",
             "A paid 10.00",
-            "Undid last action (deltas)",
+            "Undid last action (expense)",
         ])
-        self.assertEqual(list(r.history.iter_backward())[0], "Undid last action (deltas)")
+        self.assertEqual(list(r.history.iter_backward())[0], "Undid last action (expense)")
         self.assertEqual(len(r.history), 4)
 
 

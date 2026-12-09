@@ -15,20 +15,20 @@ def load_demo(r, chores=None):
     for person in people:
         r.add_roommate(person)
 
-    # (payer, cents, participants or None for everyone, note)
+    # (payer, cents, participants or None for everyone, category, note)
     expenses = [
-        ("Ali", 12000, None, "groceries"),
-        ("Sara", 8500, None, "electricity bill"),
-        ("Omar", 5000, None, "internet"),
-        ("Hina", 3500, ["Ali", "Sara", "Hina"], "cleaning supplies"),
-        ("Ali", 9000, ["Ali", "Omar"], "gas bill"),
-        ("Sara", 4500, ["Sara", "Hina"], "water bill"),
-        ("Omar", 15000, None, "groceries"),
-        ("Hina", 2500, ["Hina", "Omar", "Sara"], "dish soap and sponges"),
-        ("Ali", 6000, ["Ali", "Sara", "Omar"], "movie night snacks"),
+        ("Ali", 12000, None, "Groceries", "weekly shopping"),
+        ("Sara", 8500, None, "Electricity", "monthly bill"),
+        ("Omar", 5000, None, "Internet", ""),
+        ("Hina", 3500, ["Ali", "Sara", "Hina"], "Cleaning supplies", ""),
+        ("Ali", 9000, ["Ali", "Omar"], "Gas", ""),
+        ("Sara", 4500, ["Sara", "Hina"], "Water", ""),
+        ("Omar", 15000, None, "Groceries", ""),
+        ("Hina", 2500, ["Hina", "Omar", "Sara"], "Cleaning supplies", "dish soap and sponges"),
+        ("Ali", 6000, ["Ali", "Sara", "Omar"], "Other", "movie night snacks"),
     ]
-    for payer, cents, participants, note in expenses:
-        r.add_expense(payer, cents, participants=participants, note=note)
+    for payer, cents, participants, category, note in expenses:
+        r.add_expense(payer, cents, participants=participants, category=category, note=note)
 
     if chores is not None:
         today = date.today()

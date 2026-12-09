@@ -1,15 +1,28 @@
 """RoomSplit command-line menu. Run: python main.py
 
-This file only handles input and output. All the logic lives in engine.py.
+This file only handles input and output. All the logic lives in the other modules.
+The data is saved to roomsplit_data.json after every action and loaded at start-up.
 """
+import os
 from datetime import date
+
 from chores import ChoreManager
-from engine import RoomSplit, fmt
-from sorting import merge_sort
-from graph import build_raw_graph, build_simplified_graph
+from dates import fmt_date, parse_date
 from demo_data import load_demo
+from engine import CATEGORIES, RoomSplit, fmt
+from graph import build_raw_graph, build_simplified_graph
+from reports import bar_chart_lines, person_breakdown, sorted_category_totals
+from sorting import merge_sort
+from storage import load, save
+
+DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "roomsplit_data.json")
 
 
+class Cancel(Exception):
+    """Raised when the user backs out of a question (0 or Enter)."""
+
+
+# ---------- input helpers ----------
 def parse_amount(text, allow_zero=False):
     """Turn text like '12.50' into integer cents (1250). Raises ValueError if invalid."""
     text = text.strip()
@@ -23,17 +36,83 @@ def parse_amount(text, allow_zero=False):
     return cents
 
 
-def resolve_name(r, typed):
-    """Match typed text to an existing roommate, ignoring upper/lower case."""
-    typed = typed.strip()
-    for name in r.balances:
-        if name.lower() == typed.lower():
-            return name
-    raise KeyError(f"No roommate called '{typed}'")
+def signed(cents):
+    """+12.50 or -12.50"""
+    return ("+" if cents >= 0 else "-") + fmt(abs(cents))
 
 
-def pick_name(r, prompt):
-    return resolve_name(r, input(prompt))
+def pick_one(title, options):
+    """Show a numbered list and return the chosen option. 0 cancels."""
+    print(title)
+    for i, option in enumerate(options, start=1):
+        print(f"  {i}. {option}")
+    print("  0. Cancel")
+    while True:
+        text = input("Choose: ").strip()
+        if text == "0":
+            raise Cancel
+        if text.isdecimal() and 1 <= int(text) <= len(options):
+            return options[int(text) - 1]
+        print(f"  Please enter a number from 0 to {len(options)}.")
+
+
+def pick_many(title, options):
+    """Show a numbered list; the user types numbers like 1,3. Enter = everyone, 0 = cancel.
+    The result keeps the order the numbers were typed in."""
+    print(title)
+    for i, option in enumerate(options, start=1):
+        print(f"  {i}. {option}")
+    while True:
+        text = input("Numbers separated by commas (Enter = everyone, 0 = cancel): ").strip()
+        if text == "0":
+            raise Cancel
+        if text == "":
+            return list(options)
+        pieces = [t for t in text.replace(" ", "").split(",") if t]
+        if pieces and all(t.isdecimal() and 1 <= int(t) <= len(options) for t in pieces):
+            chosen = []
+            for t in pieces:
+                if options[int(t) - 1] not in chosen:
+                    chosen.append(options[int(t) - 1])
+            return chosen
+        print(f"  Use numbers from 1 to {len(options)}, like 1,3")
+
+
+def read_amount(prompt):
+    while True:
+        text = input(prompt).strip()
+        if text == "":
+            raise Cancel
+        try:
+            return parse_amount(text)
+        except ValueError as e:
+            print(f"  {e.args[0]}")
+
+
+def read_date(prompt, default=None):
+    """Ask until a valid day-month-year date is typed. Enter gives the default (or cancels); 0 cancels."""
+    while True:
+        text = input(prompt).strip()
+        if text == "0":
+            raise Cancel
+        if text == "":
+            if default is not None:
+                return default
+            raise Cancel
+        try:
+            return parse_date(text)
+        except ValueError as e:
+            print(f"  {e.args[0]}")
+
+
+def read_int(prompt, what):
+    while True:
+        text = input(prompt).strip()
+        if text == "":
+            raise Cancel
+        if text.isdecimal() and int(text) > 0:
+            return int(text)
+        print(f"  {what} must be a whole number, 1 or more")
 
 
 def need_roommates(r):
@@ -44,54 +123,35 @@ def need_roommates(r):
 # ---------- menu handlers ----------
 def add_roommate(r):
     name = input("Name: ").strip()
-    if not name:
-        raise ValueError("Name can't be empty")
-    if any(n.lower() == name.lower() for n in r.balances):
-        raise ValueError(f"{name} already exists")
     r.add_roommate(name)
     print(f"Added {name}.")
 
 
 def remove_roommate(r):
     need_roommates(r)
-    name = pick_name(r, "Who to remove? ")
+    name = pick_one("Who to remove?", list(r.balances))
     r.remove_roommate(name)
     print(f"Removed {name}.")
 
 
 def add_expense(r):
     need_roommates(r)
-    payer = pick_name(r, "Who paid? ")
-    amount = parse_amount(input("Amount: "))
-    note = input("What was it for? (optional): ").strip()
-    print("Split:  1) equally between everyone   2) equally between some people   3) custom amounts")
-    choice = input("Choose 1-3: ").strip()
-
-    if choice == "1":
-        r.add_expense(payer, amount, note=note)
-    elif choice == "2":
-        typed = input("Names, separated by commas: ").split(",")
-        people = [resolve_name(r, t) for t in typed if t.strip()]
-        if not people:
-            raise ValueError("Enter at least one name")
-        r.add_expense(payer, amount, participants=people, note=note)
-    elif choice == "3":
-        shares = {}
-        for name in r.balances:
-            s = parse_amount(input(f"  Share for {name} (0 if none): "), allow_zero=True)
-            if s > 0:
-                shares[name] = s
-        r.add_expense(payer, amount, shares=shares, note=note)
-    else:
-        raise ValueError("Please choose 1, 2 or 3")
-    print(f"Recorded: {payer} paid {fmt(amount)}.")
+    names = list(r.balances)
+    payer = pick_one("Who paid?", names)
+    category = pick_one("\nWhat was it for?", CATEGORIES)
+    note = input("Describe it: ").strip() if category == "Other" else ""
+    amount = read_amount("Amount (Enter = cancel): ")
+    people = pick_many("\nWho shares this expense?", names)
+    r.add_expense(payer, amount, participants=people, category=category, note=note)
+    print(f"Recorded: {payer} paid {fmt(amount)} ({category}), shared by {', '.join(people)}.")
 
 
 def show_balances(r):
+    """Each person's total with a breakdown by category, then who pays whom."""
     if not r.balances:
         print("No roommates yet.")
         return
-    print("Sort by:  1) name A-Z   2) amount, biggest first   (Enter = order added)")
+    print("Sort by:  1) name A-Z   2) total, biggest first   (Enter = order added)")
     choice = input("Choose: ").strip()
     rows = list(r.balances.items())
     if choice == "1":
@@ -100,30 +160,46 @@ def show_balances(r):
         rows = merge_sort(rows, key=lambda p: p[1], reverse=True)
     elif choice != "":
         raise ValueError("Please choose 1, 2 or press Enter")
+
+    breakdown = person_breakdown(r)
     print("\nBalances (+ is owed money, - owes money):")
-    for name, bal in rows:
-        sign = "+" if bal >= 0 else "-"
-        print(f"  {name:<12} {sign}{fmt(abs(bal))}")
+    for name, total in rows:
+        cats, other = breakdown[name]
+        print(f"\n{name}   total {signed(total)}")
+        for cat, cents in merge_sort(list(cats.items()), key=lambda p: abs(p[1]), reverse=True):
+            print(f"    {cat:<18} {signed(cents)}")
+        if other:
+            print(f"    {'Payments settled':<18} {signed(other)}")
 
-
-def show_payments(r):
     payments = r.simplify()
+    print("\nWho pays whom:")
     if not payments:
-        print("Everyone is settled up.")
-        return
-    print("\nSimplified payments:")
+        print("  Everyone is settled up.")
     for debtor, creditor, amount in payments:
         print(f"  {debtor} pays {creditor} {fmt(amount)}")
-    print(f"{len(payments)} payment(s) clear all debts.")
+    if payments:
+        print(f"  {len(payments)} payment(s) clear all debts.")
+
+
+def show_category_chart(r):
+    pairs = sorted_category_totals(r)
+    if not pairs:
+        print("No expenses yet.")
+        return
+    print("\nSpending by category (most to least):")
+    for line in bar_chart_lines(pairs):
+        print("  " + line)
+    print(f"  Total spent: {fmt(sum(cents for _, cents in pairs))}")
 
 
 def settle_up(r):
     need_roommates(r)
-    payer = pick_name(r, "Who is paying? ")
-    receiver = pick_name(r, "Who receives the money? ")
-    if payer == receiver:
-        raise ValueError("Payer and receiver must be different people")
-    amount = parse_amount(input("Amount: "))
+    payer = pick_one("Who is paying?", list(r.balances))
+    others = [n for n in r.balances if n != payer]
+    if not others:
+        raise ValueError("You need at least two roommates to settle up")
+    receiver = pick_one("\nWho receives the money?", others)
+    amount = read_amount("Amount (Enter = cancel): ")
     r.settle(payer, receiver, amount)
     print(f"Recorded: {payer} paid {receiver} {fmt(amount)}.")
 
@@ -138,123 +214,145 @@ def show_history(r):
         print("No history yet.")
         return
     print("\nHistory (newest first):")
-    # NOTE: when history becomes a doubly linked list (Module 6),
-    # switch this to iter_backward().
     for line in r.history.iter_backward():
         print(f"  - {line}")
 
 
-def coming_soon(name):
-    def handler(r):
-        print(f"{name} is not built yet.")
-    return handler
+def indent(text):
+    """Indent every line of text by two spaces."""
+    return "\n".join("  " + line for line in text.split("\n"))
 
-def read_date(prompt):
-    """Read a YYYY-MM-DD date from the user. Raises ValueError if invalid."""
-    try:
-        return date.fromisoformat(input(prompt).strip())
-    except ValueError:
-        raise ValueError("Enter a date like 2026-12-06") from None
-
-
-def read_int(prompt, what):
-    """Read a whole number from the user. Raises ValueError if invalid."""
-    text = input(prompt).strip()
-    if not text.isdecimal():
-        raise ValueError(f"{what} must be a whole number")
-    return int(text)
-
-
-def chores_menu(r):
-    """Chores sub-menu: add, show, complete, overdue, completed counts.
-
-    Errors from ChoreManager (ValueError, KeyError, IndexError) are left to
-    the main loop to catch and print.
-    """
-    print("\n--- Chores ---")
-    print("  1. Add chore")
-    print("  2. Show chores")
-    print("  3. Complete chore")
-    print("  4. Show overdue chores")
-    print("  5. Show completed counts")
-    choice = input("Choose 1-5: ").strip()
-
-    if choice == "1":
-        need_roommates(r)
-        name = input("Chore name: ").strip()
-        typed = input("Roommates in rotation order, separated by commas (blank = everyone): ")
-        people = [resolve_name(r, t) for t in typed.split(",") if t.strip()]
-        if not people:
-            people = list(r.balances)
-        due = read_date("First due date (YYYY-MM-DD): ")
-        repeat = read_int("Repeat every how many days? ", "Repeat days")
-        chore_id = r.chores.add_chore(name, people, due, repeat)
-        print(f"Added chore #{chore_id}: {name}.")
-    elif choice == "2":
-        rows = r.chores.list_chores()
-        if not rows:
-            print("No chores yet.")
-            return
-        print("\nChores:")
-        for chore_id, name, assignee, due in rows:
-            print(f"  #{chore_id} {name:<12} {assignee:<12} due {due.isoformat()}")
-    elif choice == "3":
-        chore_id = read_int("Chore number: ", "Chore number")
-        today = read_date("Today's date (YYYY-MM-DD): ")
-        person, nxt, new_due = r.chores.complete_chore(chore_id, today)
-        print(f"{person} did it. Next: {nxt}, due {new_due.isoformat()}.")
-    elif choice == "4":
-        today = read_date("Today's date (YYYY-MM-DD): ")
-        rows = r.chores.get_overdue(today)
-        if not rows:
-            print("No overdue chores.")
-            return
-        print("\nOverdue chores:")
-        for chore_id, name, assignee, due in rows:
-            print(f"  #{chore_id} {name:<12} {assignee:<12} was due {due.isoformat()}")
-    elif choice == "5":
-        counts = r.chores.completed_counts()
-        if not counts:
-            print("No chores completed yet.")
-            return
-        print("\nChores completed:")
-        for name, count in counts.items():
-            print(f"  {name:<12} {count}")
-    else:
-        raise ValueError("Please choose 1 to 5")
 
 def show_graph(r):
-    """Print the debts before simplifying, then after, with both edge counts.
-
-    Builds both graphs from r.expenses and r.simplify(). O(V + E).
-    """
+    """Print the debts before simplifying, then after, with both counts."""
+    if not r.expenses:
+        print("No expenses yet.")
+        return
     raw = build_raw_graph(r.expenses)
     simple = build_simplified_graph(r.simplify())
     print("\nDebts before simplifying:")
-    print(raw.display() or "  (none)")
-    print("\nDebts after simplifying:")
-    print(simple.display() or "  (none)")
+    print(indent(raw.display() or "(none)"))
+    print("\nPayments after simplifying:")
+    print(indent(simple.display() or "(none)"))
     print(f"\nBefore: {raw.edge_count()} debt(s). After: {simple.edge_count()} payment(s).")
+    print("(The 'before' graph counts expenses only, not settlements.)")
 
-    
+
 def load_demo_data(r):
     """Fill an empty household with sample roommates, expenses and chores."""
-    load_demo(r, getattr(r, "chores", None))
-    print(f"Demo data loaded: {len(r.balances)} roommates and sample expenses. Try 'Show balances' next.")
+    load_demo(r, r.chores)
+    print(f"Demo data loaded: {len(r.balances)} roommates, {len(r.expenses)} expenses.")
 
 
+def reset_data(r):
+    answer = input("This deletes ALL roommates, expenses and chores. Type YES to confirm: ").strip()
+    if answer != "YES":
+        raise Cancel
+    r.__init__()
+    r.chores = ChoreManager()
+    print("All data deleted.")
+
+
+# ---------- chores sub-menu ----------
+def add_chore(r):
+    need_roommates(r)
+    name = input("Chore name (Enter = cancel): ").strip()
+    if not name:
+        raise Cancel
+    people = pick_many("\nWho is in the rotation? Type the numbers in the order they take turns.",
+                       list(r.balances))
+    due = read_date("First due date (DD-MM-YYYY, Enter = today, 0 = cancel): ", default=date.today())
+    repeat = read_int("Repeat every how many days? ", "Repeat days")
+    chore_id = r.chores.add_chore(name, people, due, repeat)
+    print(f"Added chore #{chore_id}: {name}. First turn: {people[0]}.")
+
+
+def show_chores(r):
+    """List the chores and, if the user wants, mark one as done."""
+    rows = r.chores.list_chores()
+    if not rows:
+        print("No chores yet.")
+        return
+    today = date.today()
+    print("\nChores:")
+    for chore_id, name, assignee, due in rows:
+        flag = "   OVERDUE" if due < today else ""
+        print(f"  #{chore_id}  {name:<20} {assignee:<12} due {fmt_date(due)}{flag}")
+    text = input("\nNumber of a chore that was done (Enter = back): ").strip()
+    if text == "":
+        return
+    if not text.isdecimal() or int(text) not in [row[0] for row in rows]:
+        raise ValueError("Enter a chore number from the list")
+    done_on = read_date("Date it was done (DD-MM-YYYY, Enter = today, 0 = cancel): ", default=today)
+    person, nxt, new_due = r.chores.complete_chore(int(text), done_on)
+    print(f"{person} did it. Next: {nxt}, due {fmt_date(new_due)}.")
+
+
+def show_overdue(r):
+    as_of = read_date("Check as of (DD-MM-YYYY, Enter = today, 0 = cancel): ", default=date.today())
+    rows = r.chores.get_overdue(as_of)
+    if not rows:
+        print("No overdue chores.")
+        return
+    print("\nOverdue chores:")
+    for chore_id, name, assignee, due in rows:
+        print(f"  #{chore_id}  {name:<20} {assignee:<12} was due {fmt_date(due)}")
+
+
+def show_completed(r):
+    counts = r.chores.completed_counts()
+    if not counts:
+        print("No chores completed yet.")
+        return
+    print("\nChores completed:")
+    for name, count in counts.items():
+        print(f"  {name:<12} {count}")
+
+
+CHORE_MENU = [
+    ("Add a chore", add_chore),
+    ("Show chores / mark one as done", show_chores),
+    ("Show overdue chores", show_overdue),
+    ("Show how many chores each person did", show_completed),
+]
+
+
+def chores_menu(r):
+    """Stays in the chores menu until the user chooses 0 (Back)."""
+    while True:
+        print("\n--- Chores ---")
+        for i, (label, _) in enumerate(CHORE_MENU, start=1):
+            print(f"  {i}. {label}")
+        print("  0. Back")
+        choice = input("Choose: ").strip()
+        if choice == "0":
+            return
+        if not choice.isdecimal() or not 1 <= int(choice) <= len(CHORE_MENU):
+            print("Please enter a number from the menu.")
+            continue
+        try:
+            CHORE_MENU[int(choice) - 1][1](r)
+            autosave(r)
+        except Cancel:
+            print("Cancelled.")
+        except (ValueError, KeyError, IndexError) as e:
+            print(f"Error: {e.args[0]}")
+
+
+# ---------- main menu ----------
 MENU = [
     ("Add a roommate", add_roommate),
     ("Remove a roommate", remove_roommate),
     ("Add an expense", add_expense),
-    ("Show balances", show_balances),
-    ("Show simplified payments (who pays whom)", show_payments),
+    ("Balances and who pays whom", show_balances),
     ("Settle up", settle_up),
+    ("Spending by category (chart)", show_category_chart),
     ("Undo last action", undo),
     ("View history", show_history),
     ("Chores", chores_menu),
     ("Debt graph", show_graph),
     ("Load demo data", load_demo_data),
+    ("Delete all data", reset_data),
 ]
 
 
@@ -265,9 +363,29 @@ def show_menu():
     print("  0. Exit")
 
 
+def autosave(r):
+    try:
+        save(r, DATA_FILE)
+    except OSError as e:
+        print(f"Warning: could not save your data ({e.strerror}).")
+
+
+def start_up():
+    """Load the saved data, or start empty if there is none (or it is damaged)."""
+    try:
+        r = load(DATA_FILE)
+    except ValueError:
+        os.replace(DATA_FILE, DATA_FILE + ".bak")
+        print("The saved data file was damaged. It was kept as roomsplit_data.json.bak; starting fresh.")
+        r = None
+    if r is None:
+        r = RoomSplit()
+        r.chores = ChoreManager()
+    return r
+
+
 def main():
-    r = RoomSplit()
-    r.chores = ChoreManager()  # attach a ChoreManager to the RoomSplit instance
+    r = start_up()
     while True:
         show_menu()
         choice = input("Choose an option: ").strip()
@@ -277,9 +395,11 @@ def main():
         if not choice.isdecimal() or not 1 <= int(choice) <= len(MENU):
             print("Please enter a number from the menu.")
             continue
-        handler = MENU[int(choice) - 1][1]
         try:
-            handler(r)
+            MENU[int(choice) - 1][1](r)
+            autosave(r)
+        except Cancel:
+            print("Cancelled.")
         except (ValueError, KeyError, IndexError) as e:
             print(f"Error: {e.args[0]}")
 

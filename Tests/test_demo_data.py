@@ -19,7 +19,7 @@ class TestDemoData(unittest.TestCase):
     def test_expense_count_and_no_settlements(self):
         r = RoomSplit()
         load_demo(r)
-        lines = list(r.history)
+        lines = list(r.history.iter_forward())        
         expenses = [line for line in lines if ' paid ' in line]
         self.assertTrue(8 <= len(expenses) <= 10)
         self.assertFalse(any('settlement' in line for line in lines))

@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "balances": {
+    "Ali": 9208,
+    "Sara": -3375,
+    "Omar": 2542,
+    "Hina": -8375
+  },
+  "expense_log": [
+    {
+      "payer": "Ali",
+      "amount": 12000,
+      "category": "Groceries",
+      "note": "weekly shopping",
+      "shares": {
+        "Ali": 3000,
+        "Sara": 3000,
+        "Omar": 3000,
+        "Hina": 3000
+      }
+    },
+    {
+      "payer": "Sara",
+      "amount": 8500,
+      "category": "Electricity",
+      "note": "monthly bill",
+      "shares": {
+        "Ali": 2125,
+        "Sara": 2125,
+        "Omar": 2125,
+        "Hina": 2125
+      }
+    },
+    {
+      "payer": "Omar",
+      "amount": 5000,
+      "category": "Internet",
+      "note": "",
+      "shares": {
+        "Ali": 1250,
+        "Sara": 1250,
+        "Omar": 1250,
+        "Hina": 1250
+      }
+    },
+    {
+      "payer": "Hina",
+      "amount": 3500,
+      "category": "Cleaning supplies",
+      "note": "",
+      "shares": {
+        "Ali": 1167,
+        "Sara": 1167,
+        "Hina": 1166
+      }
+    },
+    {
+      "payer": "Ali",
+      "amount": 9000,
+      "category": "Gas",
+      "note": "",
+      "shares": {
+        "Ali": 4500,
+        "Omar": 4500
+      }
+    },
+    {
+      "payer": "Sara",
+      "amount": 4500,
+      "category": "Water",
+      "note": "",
+      "shares": {
+        "Sara": 2250,
+        "Hina": 2250
+      }
+    },
+    {
+      "payer": "Omar",
+      "amount": 15000,
+      "category": "Groceries",
+      "note": "",
+      "shares": {
+        "Ali": 3750,
+        "Sara": 3750,
+        "Omar": 3750,
+        "Hina": 3750
+      }
+    },
+    {
+      "payer": "Hina",
+      "amount": 2500,
+      "category": "Cleaning supplies",
+      "note": "dish soap and sponges",
+      "shares": {
+        "Hina": 834,
+        "Omar": 833,
+        "Sara": 833
+      }
+    },
+    {
+      "payer": "Ali",
+      "amount": 6000,
+      "category": "Other",
+      "note": "movie night snacks",
+      "shares": {
+        "Ali": 2000,
+        "Sara": 2000,
+        "Omar": 2000
+      }
+    }
+  ],
+  "history": [
+    "Added roommate Ali",
+    "Added roommate Sara",
+    "Added roommate Omar",
+    "Added roommate Hina",
+    "Ali paid 120.00 Groceries - weekly shopping",
+    "Sara paid 85.00 Electricity - monthly bill",
+    "Omar paid 50.00 Internet",
+    "Hina paid 35.00 Cleaning supplies",
+    "Ali paid 90.00 Gas",
+    "Sara paid 45.00 Water",
+    "Omar paid 150.00 Groceries",
+    "Hina paid 25.00 Cleaning supplies - dish soap and sponges",
+    "Ali paid 60.00 movie night snacks"
+  ],
+  "chores": [
+    {
+      "id": 1,
+      "name": "Dishes",
+      "order": [
+        "Ali",
+        "Sara",
+        "Omar",
+        "Hina"
+      ],
+      "due": "2026-12-10",
+      "repeat": 1
+    },
+    {
+      "id": 2,
+      "name": "Mop the floor",
+      "order": [
+        "Omar",
+        "Hina",
+        "Ali",
+        "Sara"
+      ],
+      "due": "2026-12-14",
+      "repeat": 7
+    },
+    {
+      "id": 3,
+      "name": "Clean the bathroom",
+      "order": [
+        "Sara",
+        "Omar",
+        "Hina",
+        "Ali"
+      ],
+      "due": "2026-12-07",
+      "repeat": 7
+    }
+  ],
+  "completed": {
+    "Ali": 0,
+    "Sara": 0,
+    "Omar": 0,
+    "Hina": 0
+  }
+}
