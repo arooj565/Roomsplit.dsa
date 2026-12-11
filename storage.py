@@ -10,6 +10,7 @@ from datetime import date
 
 from chores import ChoreManager
 from engine import RoomSplit
+from sorting import merge_sort
 
 VERSION = 1
 
@@ -66,7 +67,7 @@ def from_dict(data):
         for line in data["history"]:
             r.history.append(str(line))
         manager = ChoreManager()
-        for chore in sorted(data["chores"], key=lambda c: c["id"]):
+        for chore in merge_sort(data["chores"], key=lambda c: c["id"]):
             new_id = manager.add_chore(chore["name"], chore["order"],
                                        date.fromisoformat(chore["due"]), int(chore["repeat"]))
             if new_id != chore["id"]:

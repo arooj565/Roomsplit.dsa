@@ -41,11 +41,12 @@ def signed(cents):
     return ("+" if cents >= 0 else "-") + fmt(abs(cents))
 
 
-def pick_one(title, options):
-    """Show a numbered list and return the chosen option. 0 cancels."""
+def pick_one(title, options, labels=None):
+    """Show a numbered list and return the chosen option. 0 cancels.
+    labels (optional) are the texts shown instead of the options themselves."""
     print(title)
-    for i, option in enumerate(options, start=1):
-        print(f"  {i}. {option}")
+    for i, shown in enumerate(labels or options, start=1):
+        print(f"  {i}. {shown}")
     print("  0. Cancel")
     while True:
         text = input("Choose: ").strip()
@@ -78,15 +79,26 @@ def pick_many(title, options):
         print(f"  Use numbers from 1 to {len(options)}, like 1,3")
 
 
-def read_amount(prompt):
+def read_amount(prompt, default=None, maximum=None):
+    """Ask until a valid amount is typed (in cents). 0 cancels. Enter gives the default
+    (or cancels if there is none). An amount above maximum is not accepted."""
     while True:
         text = input(prompt).strip()
+        if text == "0":
+            raise Cancel
         if text == "":
+            if default is not None:
+                return default
             raise Cancel
         try:
-            return parse_amount(text)
+            cents = parse_amount(text)
         except ValueError as e:
             print(f"  {e.args[0]}")
+            continue
+        if maximum is not None and cents > maximum:
+            print(f"  That is more than the {fmt(maximum)} owed.")
+            continue
+        return cents
 
 
 def read_date(prompt, default=None):
@@ -192,16 +204,39 @@ def show_category_chart(r):
     print(f"  Total spent: {fmt(sum(cents for _, cents in pairs))}")
 
 
+def balance_note(cents):
+    """Short text about one balance, e.g. 'owes 83.75'."""
+    if cents < 0:
+        return f"owes {fmt(-cents)}"
+    if cents > 0:
+        return f"is owed {fmt(cents)}"
+    return "all settled"
+
+
 def settle_up(r):
+    """Pick who is paying, see who they owe and how much, and pay (the full amount by default)."""
     need_roommates(r)
-    payer = pick_one("Who is paying?", list(r.balances))
-    others = [n for n in r.balances if n != payer]
-    if not others:
-        raise ValueError("You need at least two roommates to settle up")
-    receiver = pick_one("\nWho receives the money?", others)
-    amount = read_amount("Amount (Enter = cancel): ")
+    names = list(r.balances)
+    labels = [f"{n}  ({balance_note(r.balances[n])})" for n in names]
+    payer = pick_one("Who is paying?", names, labels)
+
+    # The amounts come from the 'who pays whom' plan, so they match the balances screen.
+    owed = [(creditor, cents) for debtor, creditor, cents in r.simplify() if debtor == payer]
+    if not owed:
+        print(f"{payer} does not owe anyone right now.")
+        return
+    receivers = [creditor for creditor, _ in owed]
+    full = dict(owed)
+    receiver = pick_one(f"\n{payer} owes:", receivers,
+                        [f"{creditor}  ({fmt(cents)})" for creditor, cents in owed])
+    amount = read_amount(f"Amount to pay (Enter = {fmt(full[receiver])}, 0 = cancel): ",
+                         default=full[receiver], maximum=full[receiver])
     r.settle(payer, receiver, amount)
     print(f"Recorded: {payer} paid {receiver} {fmt(amount)}.")
+    if r.balances[payer] < 0:
+        print(f"{payer} still owes {fmt(-r.balances[payer])} in total.")
+    else:
+        print(f"{payer} is all settled.")
 
 
 def undo(r):

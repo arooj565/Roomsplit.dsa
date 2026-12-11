@@ -4,7 +4,8 @@
     "Ali": 9208,
     "Sara": -3375,
     "Omar": 2542,
-    "Hina": -8375
+    "Hina": -8375,
+    "Arooj Fatima": 0
   },
   "expense_log": [
     {
@@ -122,7 +123,8 @@
     "Sara paid 45.00 Water",
     "Omar paid 150.00 Groceries",
     "Hina paid 25.00 Cleaning supplies - dish soap and sponges",
-    "Ali paid 60.00 movie night snacks"
+    "Ali paid 60.00 movie night snacks",
+    "Added roommate Arooj Fatima"
   ],
   "chores": [
     {
