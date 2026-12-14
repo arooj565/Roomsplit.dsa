@@ -31,7 +31,7 @@ python -m unittest discover -s tests
 ## Data structures and algorithms used
 | Feature | Structure or algorithm | File | Time | Space |
 |---|---|---|---|---|
-| Balances | Hash table (Python dict), name to cents | `engine.py` | O(1) lookup and update | O(n) for n roommates |
+| Balances | Hash table (Python dict), name to cents | `engine.py` | O(1) to read or update a balance; matching a typed name ignoring case scans the n names, O(n) | O(n) for n roommates |
 | Debt simplification | Two max-heaps, greedy matching | `ds.py`, `engine.py` | O(n log n), at most n-1 payments | O(n) |
 | Undo | Stack | `ds.py` | O(1) push and pop | O(k) for k actions this run |
 | History log | Doubly linked list | `linked_list.py` | O(1) add, O(h) to view | O(h) for h entries |
